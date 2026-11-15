@@ -28,7 +28,14 @@ from tops.top_class import TopClass                                   # noqa: E4
 from tops.top_depth import TopDepth                                   # noqa: E402
 from tops.top_coupling import TopCoupling, PHI, ONE                   # noqa: E402
 
-PF = "/home/huckleberry/icosian-pf2"
+import os as _os
+PF = _os.environ.get("ICOSIAN_PF2") or _os.path.abspath(
+    _os.path.join(_os.path.dirname(_os.path.abspath(__file__)), "..", "icosian-pf2"))
+if not _os.path.isdir(PF):
+    raise SystemExit(
+        "icosian-pf2 not found at %r.\n"
+        "  pf-tops imports it as a SIBLING checkout. Clone it next to this repo, or set\n"
+        "  ICOSIAN_PF2=/path/to/icosian-pf2 in the environment." % PF)
 if PF not in sys.path:
     sys.path.insert(0, PF)
 from pf.exact import Q5                                               # noqa: E402

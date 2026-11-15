@@ -31,7 +31,14 @@ import sys
 
 # ⛔ THE CARRIER IS IMPORTED, NEVER RE-DERIVED. Re-deriving it would be the 110724Z failure
 #   ("I READ THE LADDER'S SUMMARY INSTEAD OF THE REPO"). icosian-pf2 is read-only to us.
-PF = "/home/huckleberry/icosian-pf2"
+import os as _os
+PF = _os.environ.get("ICOSIAN_PF2") or _os.path.abspath(
+    _os.path.join(_os.path.dirname(_os.path.abspath(__file__)), "..", "..", "icosian-pf2"))
+if not _os.path.isdir(PF):
+    raise SystemExit(
+        "icosian-pf2 not found at %r.\n"
+        "  pf-tops imports it as a SIBLING checkout. Clone it next to this repo, or set\n"
+        "  ICOSIAN_PF2=/path/to/icosian-pf2 in the environment." % PF)
 if PF not in sys.path:
     sys.path.insert(0, PF)
 from pf.carrier import Icosian, carrier, identity, generators     # noqa: E402,F401
