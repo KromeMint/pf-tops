@@ -12,7 +12,8 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 PAIRS = [("tops/top_class.py", "tops/top_class_inj.py"),
          ("tops/top_depth.py", "tops/top_depth_inj.py"),
-         ("tops/top_coupling.py", "tops/top_coupling_inj.py")]
+         ("tops/top_coupling.py", "tops/top_coupling_inj.py"),
+         ("tops/top_retention.py", "tops/top_retention_inj.py")]
 
 
 def run(rel):
