@@ -56,6 +56,14 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from tops.base import Top, Report, shuffle_invariant, index_is_rejected   # noqa: E402
 from tops.base import carrier, identity                                   # noqa: E402
 
+PF = os.environ.get("ICOSIAN_PF2") or os.path.abspath(
+    os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "icosian-pf2"))
+if PF not in sys.path:
+    sys.path.insert(0, PF)
+from pf.colour import character_table                                     # noqa: E402
+from pf.exact import Q5                                                   # noqa: E402
+from pf.field import Carrier9                                             # noqa: E402
+
 THIRD = ((2, 0), (-2, 0))        # the phi-free third currency, +-1/2
 DUALITY = ((4, 0), (-4, 0))      # +-1
 
@@ -173,6 +181,48 @@ def homomorphisms_to_cyclic(N, n):
     return out
 
 
+def tensor_table(dims, chis, sizes):
+    """chi_A.chi_B = sum m_d chi_d, decomposed by the character inner product. EXACT."""
+    n = len(dims)
+    T = {}
+    for a in range(n):
+        for b in range(n):
+            prod = [chis[a][c] * chis[b][c] for c in range(n)]
+            mult = []
+            for d in range(n):
+                tot = Q5(0, 0)
+                for c, sz in enumerate(sizes):
+                    tot = tot + Q5(sz, 0) * prod[c] * chis[d][c]
+                m = tot / Q5(120, 0)
+                assert m.q == 0 and m.p.denominator == 1, "non-integer multiplicity"
+                mult.append(int(m.p))
+            assert sum(mult[d] * dims[d] for d in range(n)) == dims[a] * dims[b]
+            T[(a, b)] = mult
+    return T
+
+
+def additive_gradings(dims, chis, T, m, triv):
+    """EVERY g: irreps -> Z/m with g(d) = g(A)+g(B) whenever d occurs in A (x) B."""
+    import itertools
+    n = len(dims)
+    out = []
+    for g in itertools.product(range(m), repeat=n):
+        if g[triv] != 0:
+            continue
+        ok = True
+        for (a, b), mult in T.items():
+            sg = (g[a] + g[b]) % m
+            for d in range(n):
+                if mult[d] and g[d] != sg:
+                    ok = False
+                    break
+            if not ok:
+                break
+        if ok:
+            out.append(g)
+    return out
+
+
 def main():
     R = Report("top_charge -- THE CARRIER FORBIDS AN ADDITIVE CHARGE")
     N = carrier()
@@ -230,6 +280,62 @@ def main():
                    "the VALUE but stays CONTENT-DERIVED, and SHUFFLE TESTS POSITION-"
                    "INDEPENDENCE, NOT CORRECTNESS. Shuffle is blind to value corruption by "
                    "construction -- only position-keying can trip it.")
+
+    # ---- ⚑⚑ AND THE OTHER HALF: WHERE ADDITIVITY *IS* LEGAL ----
+    R.say()
+    R.say("--- ⚑⚑ THE GROUP FORBIDS IT. DOES THE REPRESENTATION RING ALLOW IT? ---")
+    C = Carrier9()
+    dims, chis = character_table(C)
+    sizes = [len(o) for o in C.classes]
+    nn = len(dims)
+    # ⛔ THE TRIVIAL IRREP IS FOUND BY CONTENT. My first version used `C.rep[C.e]`, which is a
+    #   CLASS index, to index IRREPS -- pinning the wrong element to zero and reporting ZERO
+    #   nontrivial gradings EVERYWHERE, including the Z/2 where the vector/spinor split
+    #   provably lives. Same category error as datum-vs-node.
+    TRIV = next(d for d in range(nn)
+                if dims[d] == 1 and all((chis[d][c] - Q5(1, 0)).is_zero() for c in range(nn)))
+    T = tensor_table(dims, chis, sizes)
+
+    found = {m: additive_gradings(dims, chis, T, m, TRIV) for m in (2, 3, 4, 5, 6)}
+    nt = {m: [g for g in v if any(g)] for m, v in found.items()}
+    for m in sorted(nt):
+        R.say("    Z/%d : %d nontrivial additive grading(s)" % (m, len(nt[m])))
+
+    # the MANDATORY positive control: the central character MUST be found
+    minus = [c for c in range(nn) if sizes[c] == 1 and c != C.rep[C.e]][0]
+    central = tuple(0 if (chis[d][minus] - Q5(dims[d], 0)).is_zero() else 1 for d in range(nn))
+    R.check("⛔⛔ POSITIVE CONTROL: the sweep FINDS the vector/spinor central-character grading",
+            central in found[2] and any(central),
+            fault=central not in found[2],
+            detail="vector dims %s | spinor dims %s -- R25's split, each sum dim^2 = 60. "
+                   "A sweep that reports zero is worthless until it is shown to FIND something "
+                   "that provably exists, and my first version FAILED THIS."
+                   % ([dims[d] for d in range(nn) if central[d] == 0],
+                      [dims[d] for d in range(nn) if central[d] == 1]))
+
+    R.check("⚑⚑⚑ THE REP RING CARRIES EXACTLY ONE ADDITIVE CHARGE, AND IT IS Z/2",
+            len(nt[2]) == 1 and len(nt[3]) == 0 and len(nt[5]) == 0,
+            fault=len(nt[3]) > 0,
+            detail="Z/2 one · Z/3 NONE · Z/5 NONE. The Z/4 and Z/6 hits are THE SAME "
+                   "PARTITION embedded in their order-2 subgroup (grades 0/2 and 0/3), not "
+                   "new charges. ⇒ THE CARRIER'S ENTIRE ADDITIVE CAPACITY IS ONE BIT.")
+
+    R.check("⛔ and the Z/4 and Z/6 hits ARE the same split, not independent charges",
+            all(tuple(1 if v else 0 for v in g) == central
+                for m in (4, 6) for g in nt[m]),
+            fault=not all(tuple(1 if v else 0 for v in g) == central
+                          for m in (4, 6) for g in nt[m]),
+            detail="each reduces to the identical vector/spinor partition; counting them as "
+                   "separate charges would be the same object counted three times")
+
+    R.say()
+    R.say("  ⛔ WHAT THIS CONSTRAINS IN F14: `Y_6 = -(2t + 3w) mod 6` has TWO inputs. The `w`")
+    R.say("    term IS this Z/2 and is tensor-additive -- LEGAL. The `t` term is NOT available:")
+    R.say("    Z/3 returned NONE. ⇒ F14's Z/6 CANNOT be a tensor-additive charge on THIS rep")
+    R.say("    ring; at most its `3w` half is.")
+    R.say("  ⚠ NOT A REFUTATION. F14 derives Y as BLOCK-SCALAR BY SCHUR on a REDUCIBLE")
+    R.say("    MULTIPLET SPACE -- a different object from the irrep tensor ring -- and R27")
+    R.say("    self-grades the absolute levels CONDITIONAL (K2).")
 
     R.say()
     R.say("  ⇒ SO THE CORPUS'S NOUN IS DERIVED, NOT PREFERRED: it says CURRENCY and defines it")
