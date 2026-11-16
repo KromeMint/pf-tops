@@ -328,11 +328,60 @@ def main():
             detail="each reduces to the identical vector/spinor partition; counting them as "
                    "separate charges would be the same object counted three times")
 
+    # ---- ⚑⚑ AND THE t TERM: IF Z/3 IS NOT A GRADING, WHAT IS IT? ----
+    R.say()
+    R.say("--- ⚑⚑ Z/3 RETURNED NONE. SO WHERE DOES TRIALITY LIVE? ---")
+    cls_of = {}
+    for i, orb in enumerate(C.classes):
+        for mm in orb:
+            cls_of[mm] = i
+    g3 = next(q for q in N if q.order() == 3)
+    moved = sum(1 for q in N if cls_of[g3 * q * g3.conj()] != cls_of[q])
+    R.check("(b) INNER conjugation cannot permute irreps -- it moves NO element off its class",
+            moved == 0,
+            fault=moved > 0,
+            detail="%d of 120 moved. Characters are CLASS functions, so an inner automorphism "
+                   "fixes every irrep. The fault arm is 'conjugation changes classes', which "
+                   "would make this check vacuous." % moved)
+
+    import collections as _c
+    dimcount = _c.Counter(dims)
+    R.check("(b) NO automorphism can 3-CYCLE the irreps -- no dimension repeats three times",
+            not [d for d, k in dimcount.items() if k >= 3],
+            fault=bool([d for d, k in dimcount.items() if k >= 3]),
+            detail="dimension multiset %s. An automorphism permutes irreps PRESERVING "
+                   "DIMENSION, so a 3-cycle needs some dimension three times. None does."
+                   % dict(sorted(dimcount.items())))
+
+    seen, cyc = set(), _c.Counter()
+    for q in N:
+        if q in seen:
+            continue
+        orb, cur = [q], g3 * q
+        while cur != q:
+            orb.append(cur)
+            cur = g3 * cur
+        seen.update(orb)
+        cyc[len(orb)] += 1
+    R.check("⚑⚑ (c) THE Z/3 IS AN ACTION: 40 DISJOINT 3-CYCLES on the 120",
+            dict(cyc) == {3: 40},
+            fault=dict(cyc) == {1: 120},
+            detail="orbit census %s under left-translation by an order-3 element. "
+                   "⇒⇒ TRIALITY IS AN ACTION, NOT A CHARGE: a grading LABELS objects "
+                   "additively, an action PERMUTES them, and only the first can appear as an "
+                   "additive term in Y_6 = -(2t + 3w). ⚑ pf/colour.py:228 reached the same 40 "
+                   "from the cycle side -- 'the 40 disjoint 3-cycles are FLAVOUR (the OUTER "
+                   "Z/3, R10)'. Two routes, one object." % dict(sorted(cyc.items())))
+
     R.say()
     R.say("  ⛔ WHAT THIS CONSTRAINS IN F14: `Y_6 = -(2t + 3w) mod 6` has TWO inputs. The `w`")
     R.say("    term IS this Z/2 and is tensor-additive -- LEGAL. The `t` term is NOT available:")
-    R.say("    Z/3 returned NONE. ⇒ F14's Z/6 CANNOT be a tensor-additive charge on THIS rep")
-    R.say("    ring; at most its `3w` half is.")
+    R.say("    Z/3 returned NONE, and the three gates above say WHY: triality is an ACTION")
+    R.say("    (40 disjoint 3-cycles), not a grading. ⇒ F14's Z/6 CANNOT be a tensor-additive")
+    R.say("    charge on THIS rep ring; at most its `3w` half is, and `Y_6 = -(2t + 3w)` MIXES")
+    R.say("    TWO STRUCTURALLY DIFFERENT OBJECTS IN ONE SUM -- which is exactly why F14 lives")
+    R.say("    on a REDUCIBLE MULTIPLET SPACE by Schur and not on the ring: the ring cannot")
+    R.say("    hold it.")
     R.say("  ⚠ NOT A REFUTATION. F14 derives Y as BLOCK-SCALAR BY SCHUR on a REDUCIBLE")
     R.say("    MULTIPLET SPACE -- a different object from the irrep tensor ring -- and R27")
     R.say("    self-grades the absolute levels CONDITIONAL (K2).")
