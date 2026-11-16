@@ -16,7 +16,8 @@ PAIRS = [("tops/top_class.py", "tops/top_class_inj.py"),
          ("tops/top_retention.py", "tops/top_retention_inj.py"),
          ("tops/top_chiral.py", "tops/top_chiral_inj.py"),
          ("tops/top_mass.py", "tops/top_mass_inj.py"),
-         ("tops/top_charge.py", "tops/top_charge_inj.py")]
+         ("tops/top_charge.py", "tops/top_charge_inj.py"),
+         ("tops/top_channel.py", "tops/top_channel_inj.py")]
 
 
 def run(rel):
